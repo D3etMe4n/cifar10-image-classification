@@ -1,21 +1,108 @@
-"""Colab detection, workspace persistence setup, and hardware summary formatting."""
+"""Colab detection, dependency bootstrap, workspace setup, and hardware formatting."""
 
 from __future__ import annotations
 
 import importlib
+import importlib.util
 import os
 import subprocess
 import sys
+from collections.abc import Sequence
 from pathlib import Path
+from typing import TYPE_CHECKING
 
-from vision_core.runtime import HardwareInfo
+if TYPE_CHECKING:
+    from vision_core.runtime import HardwareInfo
 
 DEFAULT_REPO_URL = "https://github.com/D3etMe4n/cifar10-image-classification.git"
+
+COLAB_LIGHT_DEPENDENCIES: tuple[tuple[str, str], ...] = (
+    ("polars", "polars>=1.15"),
+    ("pydantic", "pydantic>=2.9"),
+    ("yaml", "pyyaml>=6.0"),
+    ("typer", "typer>=0.12"),
+    ("rich", "rich>=13.9"),
+    ("huggingface_hub", "huggingface-hub>=0.26"),
+    ("hatchling", "hatchling"),
+    ("editables", "editables>=0.3,<1"),
+)
 
 
 def is_colab() -> bool:
     """Return True when executing inside a Google Colaboratory runtime."""
     return "google.colab" in sys.modules or bool(os.environ.get("COLAB_RELEASE_TAG"))
+
+
+def run_command(
+    cmd: Sequence[str],
+    *,
+    cwd: Path | str | None = None,
+    check: bool = True,
+) -> subprocess.CompletedProcess[str]:
+    """Run a subprocess command and echo captured output if it exits non-zero."""
+    cmd_list = list(cmd)
+    proc = subprocess.run(
+        cmd_list,
+        cwd=str(cwd) if cwd is not None else None,
+        text=True,
+        capture_output=True,
+    )
+    if check and proc.returncode != 0:
+        print(f"Command failed: {' '.join(cmd_list)}")
+        if proc.stdout:
+            print(f"--- stdout ---\n{proc.stdout}")
+        if proc.stderr:
+            print(f"--- stderr ---\n{proc.stderr}")
+        raise subprocess.CalledProcessError(
+            proc.returncode,
+            cmd_list,
+            output=proc.stdout,
+            stderr=proc.stderr,
+        )
+    return proc
+
+
+def find_missing_colab_dependencies(
+    dependencies: Sequence[tuple[str, str]] = COLAB_LIGHT_DEPENDENCIES,
+) -> list[str]:
+    """Return pip requirement strings for lightweight/build packages not yet installed."""
+    return [spec for mod_name, spec in dependencies if importlib.util.find_spec(mod_name) is None]
+
+
+def install_colab_dependencies(
+    repo_dir: Path | str,
+    *,
+    python_executable: str | None = None,
+    dependencies: Sequence[tuple[str, str]] = COLAB_LIGHT_DEPENDENCIES,
+    install_editable: bool = True,
+) -> list[list[str]]:
+    """Install missing lightweight/build packages and the editable package on Colab."""
+    py = python_executable or sys.executable
+    repo_path = Path(repo_dir).resolve()
+    executed: list[list[str]] = []
+
+    missing = find_missing_colab_dependencies(dependencies)
+    if missing:
+        deps_cmd = [py, "-m", "pip", "install", *missing]
+        run_command(deps_cmd)
+        executed.append(deps_cmd)
+
+    if install_editable:
+        editable_cmd = [
+            py,
+            "-m",
+            "pip",
+            "install",
+            "--no-build-isolation",
+            "--no-deps",
+            "--ignore-requires-python",
+            "-e",
+            ".",
+        ]
+        run_command(editable_cmd, cwd=repo_path)
+        executed.append(editable_cmd)
+
+    return executed
 
 
 def setup_workspace(
@@ -24,13 +111,16 @@ def setup_workspace(
     use_drive: bool = False,
     drive_subdir: str = "CIFAR10_Assignment",
     drive_root: Path | str = Path("/content/drive/MyDrive"),
+    sync_repo: bool = False,
 ) -> dict[str, Path]:
     """Configure local or Google Colab/Drive workspace paths for data, artifacts, and results."""
     repo_path = Path(repo_dir).resolve()
 
     if is_colab():
         if not repo_path.exists() and repo_url:
-            subprocess.run(["git", "clone", repo_url, str(repo_path)], check=True)
+            run_command(["git", "clone", repo_url, str(repo_path)], check=True)
+        elif sync_repo and (repo_path / ".git").exists():
+            run_command(["git", "-C", str(repo_path), "pull", "--ff-only"], check=False)
 
         if use_drive:
             drive_mod = importlib.import_module("google.colab.drive")

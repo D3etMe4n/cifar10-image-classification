@@ -2,11 +2,22 @@
 
 from __future__ import annotations
 
+import importlib.util
+import subprocess
 import sys
 import types
 from pathlib import Path
 
-from cifar10_lab.colab import format_hardware_markdown, is_colab, setup_workspace
+import pytest
+
+from cifar10_lab.colab import (
+    COLAB_LIGHT_DEPENDENCIES,
+    find_missing_colab_dependencies,
+    format_hardware_markdown,
+    install_colab_dependencies,
+    is_colab,
+    setup_workspace,
+)
 from vision_core.runtime import HardwareInfo
 
 
@@ -141,3 +152,96 @@ def test_format_hardware_markdown_cpu_and_cuda() -> None:
     assert "| CUDA | Available (CUDA 12.4) |" in gpu_md
     assert "| GPU Memory | 15.00 GiB |" in gpu_md
     assert "| Mixed Precision AMP | Enabled (FP16) |" in gpu_md
+
+
+def test_colab_light_dependencies_include_build_backend() -> None:
+    mod_names = {mod_name for mod_name, _ in COLAB_LIGHT_DEPENDENCIES}
+    assert "hatchling" in mod_names
+    assert "editables" in mod_names
+    assert "polars" in mod_names
+
+
+def test_find_missing_colab_dependencies(monkeypatch) -> None:
+    present = {"polars", "pydantic"}
+    monkeypatch.setattr(
+        importlib.util,
+        "find_spec",
+        lambda name: object() if name in present else None,
+    )
+    missing = find_missing_colab_dependencies(
+        [
+            ("polars", "polars>=1.15"),
+            ("hatchling", "hatchling"),
+            ("editables", "editables>=0.3,<1"),
+        ]
+    )
+    assert missing == ["hatchling", "editables>=0.3,<1"]
+
+
+def test_install_colab_dependencies_commands(monkeypatch, tmp_path: Path) -> None:
+    recorded: list[tuple[list[str], str | None]] = []
+
+    def _fake_run(cmd, cwd=None, text=True, capture_output=True):
+        assert text is True
+        assert capture_output is True
+        recorded.append((list(cmd), cwd))
+        return subprocess.CompletedProcess(cmd, returncode=0, stdout="", stderr="")
+
+    monkeypatch.setattr(subprocess, "run", _fake_run)
+    monkeypatch.setattr(
+        "cifar10_lab.colab.find_missing_colab_dependencies",
+        lambda deps: ["hatchling", "editables>=0.3,<1"],
+    )
+
+    executed = install_colab_dependencies(tmp_path, python_executable="/usr/bin/python3")
+    assert len(executed) == 2
+    assert executed[0] == [
+        "/usr/bin/python3",
+        "-m",
+        "pip",
+        "install",
+        "hatchling",
+        "editables>=0.3,<1",
+    ]
+    assert "-q" not in executed[0]
+    assert executed[1] == [
+        "/usr/bin/python3",
+        "-m",
+        "pip",
+        "install",
+        "--no-build-isolation",
+        "--no-deps",
+        "--ignore-requires-python",
+        "-e",
+        ".",
+    ]
+    assert recorded[0][1] is None
+    assert recorded[1][1] == str(tmp_path.resolve())
+
+
+def test_install_colab_dependencies_skips_deps_and_reports_failure(
+    monkeypatch,
+    tmp_path: Path,
+    capsys,
+) -> None:
+    monkeypatch.setattr(
+        "cifar10_lab.colab.find_missing_colab_dependencies",
+        lambda deps: [],
+    )
+
+    def _failing_run(cmd, cwd=None, text=True, capture_output=True):
+        return subprocess.CompletedProcess(
+            cmd,
+            returncode=1,
+            stdout="",
+            stderr="ModuleNotFoundError: No module named 'editables'",
+        )
+
+    monkeypatch.setattr(subprocess, "run", _failing_run)
+
+    with pytest.raises(subprocess.CalledProcessError) as exc_info:
+        install_colab_dependencies(tmp_path, python_executable="/usr/bin/python3")
+
+    assert exc_info.value.returncode == 1
+    captured = capsys.readouterr().out
+    assert "No module named 'editables'" in captured

@@ -95,7 +95,7 @@ uv run cifar10 compare --config configs/full.yaml
    [Open `notebooks/CIFAR10_Assignment.ipynb` in Colab](https://colab.research.google.com/github/D3etMe4n/cifar10-image-classification/blob/main/notebooks/CIFAR10_Assignment.ipynb)
 2. Select a GPU runtime (**Runtime -> Change runtime type -> T4 GPU**).
 3. *(Optional)* In the configuration cell, set `USE_GOOGLE_DRIVE = True` to persist `data/`, `artifacts/`, and `results/` to Google Drive (`MyDrive/CIFAR10_Assignment/`). Keep `FORCE_RETRAIN = False` so disconnected sessions automatically skip already-completed models and resume smoothly.
-4. Execute **Runtime -> Run all**. The bootstrap cell clones this repository, installs only lightweight missing packages (`--no-deps`) so Colab's preinstalled CUDA PyTorch remains intact, and runs all 10 assignment sections (`configs/full.yaml`, 25 epochs, FP16 AMP).
+4. Execute **Runtime -> Run all**. The bootstrap cell clones this repository and invokes `cifar10_lab.colab.install_colab_dependencies` (`hatchling`, `editables`, lightweight missing packages, and `pip install --no-build-isolation --no-deps --ignore-requires-python -e .`) so Colab's preinstalled CUDA PyTorch and Python 3.13 runtime remain intact, then runs all 10 assignment sections (`configs/full.yaml`, 25 epochs, FP16 AMP).
 5. After execution completes cleanly, download the executed `CIFAR10_Assignment.ipynb` (retaining all outputs) and the `results/` folder (`metrics.csv`, `learning_curves.png`, `confusion_matrices.png`, `misclassified_best_model.png`, `per_class_report_*.csv`, `top_confused_pairs_*.csv`).
 
 ### Local Headless Notebook Smoke Test
