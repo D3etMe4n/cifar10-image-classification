@@ -228,18 +228,9 @@ AGENTS.md
 docs/
 
 # Dataset, artifacts, checkpoints, weights, and submission archives
-data/
-artifacts/
-checkpoints/
-*.pt
-*.pth
-*.parquet
-*.zip
-
-# Dataset, artifacts, checkpoints, weights, and submission archives
-data/
-artifacts/
-checkpoints/
+/data/
+/artifacts/
+/checkpoints/
 *.pt
 *.pth
 *.parquet
