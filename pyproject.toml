@@ -1,0 +1,54 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "cifar10-image-classification"
+version = "0.1.0"
+description = "Reusable Polars + PyTorch vision core and CIFAR-10 image classification lab"
+readme = "README.md"
+requires-python = ">=3.11,<3.13"
+license = { file = "LICENSE" }
+dependencies = [
+    "torch>=2.4,<3",
+    "torchvision>=0.19,<1",
+    "polars>=1.15,<2",
+    "huggingface-hub>=0.26,<1",
+    "pillow>=10.4,<12",
+    "numpy>=1.26,<3",
+    "scikit-learn>=1.5,<2",
+    "matplotlib>=3.9,<4",
+    "seaborn>=0.13,<1",
+    "pydantic>=2.9,<3",
+    "pyyaml>=6.0,<7",
+    "typer>=0.12,<1",
+    "rich>=13.9,<15",
+]
+
+[project.scripts]
+cifar10 = "cifar10_lab.cli:app"
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3",
+    "ruff>=0.8",
+    "nbformat>=5.10",
+    "nbconvert>=7.16",
+    "ipykernel>=6.29",
+    "jupyter>=1.1",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/vision_core", "src/cifar10_lab"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
