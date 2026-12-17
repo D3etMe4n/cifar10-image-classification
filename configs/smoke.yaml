@@ -1,0 +1,68 @@
+experiment_name: cifar10_smoke
+seed: 42
+device: auto
+use_amp: null
+deterministic: false
+
+data:
+  repo_id: uoft-cs/cifar10
+  image_size: 64
+  batch_size: 32
+  val_size: 5000
+  num_workers: 0
+  max_train_samples: 400
+  max_val_samples: 100
+  max_test_samples: 200
+
+paths:
+  data_dir: data
+  raw_data_dir: data/raw
+  splits_dir: data/splits
+  artifacts_dir: artifacts/smoke
+  results_dir: results
+
+models:
+  custom_cnn:
+    pretrained: false
+    num_classes: 10
+    stages:
+      - name: scratch
+        epochs: 2
+        freeze_backbone: false
+        head_lr: 1.0e-3
+        weight_decay: 1.0e-4
+        optimizer: adamw
+        scheduler: cosine
+
+  resnet18_scratch:
+    pretrained: false
+    num_classes: 10
+    stages:
+      - name: scratch
+        epochs: 2
+        freeze_backbone: false
+        backbone_lr: 1.0e-3
+        head_lr: 1.0e-3
+        weight_decay: 1.0e-4
+        optimizer: adamw
+        scheduler: cosine
+
+  resnet18_finetune:
+    pretrained: true
+    num_classes: 10
+    stages:
+      - name: freeze_head_warmup
+        epochs: 1
+        freeze_backbone: true
+        head_lr: 1.0e-3
+        weight_decay: 1.0e-4
+        optimizer: adamw
+        scheduler: cosine
+      - name: full_finetune
+        epochs: 1
+        freeze_backbone: false
+        backbone_lr: 1.0e-4
+        head_lr: 3.0e-4
+        weight_decay: 1.0e-4
+        optimizer: adamw
+        scheduler: cosine
