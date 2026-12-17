@@ -7,6 +7,7 @@ import importlib.util
 import os
 import subprocess
 import sys
+import time
 from collections.abc import Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -147,6 +148,22 @@ def setup_workspace(
         "artifacts_dir": base_dir / "artifacts",
         "results_dir": base_dir / "results",
     }
+
+
+def unassign_colab_runtime(wait_seconds: float = 0.0) -> bool:
+    """Flush writes and unassign the Google Colab runtime to release compute units."""
+    if not is_colab():
+        return False
+
+    if hasattr(os, "sync"):
+        os.sync()
+
+    if wait_seconds > 0:
+        time.sleep(wait_seconds)
+
+    colab_runtime = importlib.import_module("google.colab.runtime")
+    colab_runtime.unassign()
+    return True
 
 
 def format_hardware_markdown(hw: HardwareInfo) -> str:

@@ -5,6 +5,7 @@ from __future__ import annotations
 import importlib.util
 import subprocess
 import sys
+import time
 import types
 from pathlib import Path
 
@@ -17,6 +18,7 @@ from cifar10_lab.colab import (
     install_colab_dependencies,
     is_colab,
     setup_workspace,
+    unassign_colab_runtime,
 )
 from vision_core.runtime import HardwareInfo
 
@@ -245,3 +247,41 @@ def test_install_colab_dependencies_skips_deps_and_reports_failure(
     assert exc_info.value.returncode == 1
     captured = capsys.readouterr().out
     assert "No module named 'editables'" in captured
+
+
+def test_unassign_colab_runtime_local_noop(monkeypatch) -> None:
+    monkeypatch.delenv("COLAB_RELEASE_TAG", raising=False)
+    monkeypatch.delitem(sys.modules, "google.colab", raising=False)
+
+    slept: list[float] = []
+    monkeypatch.setattr(time, "sleep", slept.append)
+
+    assert unassign_colab_runtime(wait_seconds=5.0) is False
+    assert slept == []
+
+
+def test_unassign_colab_runtime_on_colab(monkeypatch) -> None:
+    monkeypatch.setenv("COLAB_RELEASE_TAG", "release-colab")
+
+    slept: list[float] = []
+    unassign_calls: list[str] = []
+
+    google_pkg = types.ModuleType("google")
+    colab_pkg = types.ModuleType("google.colab")
+    runtime_mod = types.ModuleType("google.colab.runtime")
+
+    def _mock_unassign() -> None:
+        unassign_calls.append("unassigned")
+
+    runtime_mod.unassign = _mock_unassign  # type: ignore[attr-defined]
+    colab_pkg.runtime = runtime_mod  # type: ignore[attr-defined]
+    google_pkg.colab = colab_pkg  # type: ignore[attr-defined]
+
+    monkeypatch.setitem(sys.modules, "google", google_pkg)
+    monkeypatch.setitem(sys.modules, "google.colab", colab_pkg)
+    monkeypatch.setitem(sys.modules, "google.colab.runtime", runtime_mod)
+    monkeypatch.setattr(time, "sleep", slept.append)
+
+    assert unassign_colab_runtime(wait_seconds=2.5) is True
+    assert slept == [2.5]
+    assert unassign_calls == ["unassigned"]
