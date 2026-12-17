@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import zipfile
 from pathlib import Path
 from typing import Annotated, Any
 
@@ -20,6 +21,7 @@ from rich.table import Table
 
 from cifar10_lab.config import ExperimentConfig, load_config
 from cifar10_lab.constants import MODEL_DISPLAY_NAMES, MODEL_NAMES
+from cifar10_lab.packager import package_submission
 from cifar10_lab.workflows import (
     run_compare_and_export,
     run_eda,
@@ -30,6 +32,10 @@ from cifar10_lab.workflows import (
 from vision_core.training.trainer import EpochRecord
 
 DEFAULT_CONFIG_PATH = Path("configs/full.yaml")
+DEFAULT_NOTEBOOK_PATH = Path("notebooks/CIFAR10_Assignment.ipynb")
+DEFAULT_RESULTS_DIR = Path("results")
+DEFAULT_REPORT_PDF = Path("report/report.pdf")
+DEFAULT_DIST_DIR = Path("dist")
 
 app = typer.Typer(
     name="cifar10",
@@ -391,6 +397,68 @@ def compare(
     console.print(f"[green]Exported learning curves:[/green] {bundle.learning_curves_path}")
     console.print(f"[green]Exported confusion matrices:[/green] {bundle.confusion_matrices_path}")
     console.print(f"[green]Exported misclassified grid:[/green] {bundle.misclassified_path}")
+
+
+@app.command()
+def pack(
+    name: Annotated[
+        str,
+        typer.Option("--name", "-n", help="Student name (e.g., NguyenVanA) for ZIP filename."),
+    ],
+    notebook: Annotated[
+        Path,
+        typer.Option("--notebook", help="Path to executed CIFAR10_Assignment.ipynb."),
+    ] = DEFAULT_NOTEBOOK_PATH,
+    results_dir: Annotated[
+        Path,
+        typer.Option("--results-dir", help="Directory containing metrics.csv and result plots."),
+    ] = DEFAULT_RESULTS_DIR,
+    report: Annotated[
+        Path,
+        typer.Option("--report", help="Path to exported 3-5 page report.pdf."),
+    ] = DEFAULT_REPORT_PDF,
+    output_dir: Annotated[
+        Path,
+        typer.Option("--output-dir", "-o", help="Destination directory for the ZIP archive."),
+    ] = DEFAULT_DIST_DIR,
+    allow_missing_report: Annotated[
+        bool,
+        typer.Option(
+            "--allow-missing-report",
+            help="Allow packaging without report.pdf (for dry runs before PDF export).",
+        ),
+    ] = False,
+) -> None:
+    """Validate required outputs and build CIFAR10_Assignment_<HoTen>.zip."""
+    try:
+        zip_path = package_submission(
+            student_name=name,
+            notebook_path=notebook,
+            results_dir=results_dir,
+            report_pdf=report,
+            output_dir=output_dir,
+            allow_missing_report=allow_missing_report,
+        )
+    except (FileNotFoundError, ValueError) as exc:
+        console.print(f"[red]Error:[/red] {exc}")
+        raise typer.Exit(code=1) from exc
+
+    table = Table(title="Submission Archive Created", show_header=True)
+    table.add_column("Archive Member", style="cyan")
+    table.add_column("Original Size (KB)", justify="right", style="green")
+    table.add_column("Compressed Size (KB)", justify="right")
+
+    with zipfile.ZipFile(zip_path, mode="r") as zf:
+        for info in zf.infolist():
+            table.add_row(
+                info.filename,
+                f"{info.file_size / 1024.0:.2f}",
+                f"{info.compress_size / 1024.0:.2f}",
+            )
+
+    console.print(table)
+    zip_kb = zip_path.stat().st_size / 1024.0
+    console.print(f"[bold green]Packaged submission:[/bold green] {zip_path} ({zip_kb:.2f} KB)")
 
 
 if __name__ == "__main__":
