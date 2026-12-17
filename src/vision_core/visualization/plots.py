@@ -96,7 +96,7 @@ def plot_class_distribution(
     fig, ax = plt.subplots(figsize=(11, 5), constrained_layout=True)
     try:
         sns.barplot(
-            data=plot_df.to_pandas(),
+            data=plot_df.to_dict(as_series=False),
             x="class_label",
             y="count",
             hue="split",
