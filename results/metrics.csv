@@ -1,0 +1,4 @@
+model_name,display_name,best_val_accuracy,test_accuracy,test_macro_precision,test_macro_recall,test_macro_f1,total_params,trainable_params,training_time_min,best_epoch,model_size_mb
+custom_cnn,Custom CNN,0.899,0.8955,0.894893,0.8955,0.894883,1207402,1207402,10.9296,23,4.6284
+resnet18_scratch,ResNet18 Scratch,0.9138,0.9106,0.910358,0.9106,0.910372,11181642,11181642,9.4361,25,42.7267
+resnet18_finetune,ResNet18 Fine-tune,0.9586,0.9537,0.953633,0.9537,0.953593,11181642,11181642,9.2946,23,42.7267

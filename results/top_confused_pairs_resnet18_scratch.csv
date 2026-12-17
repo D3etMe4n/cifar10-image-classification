@@ -1,0 +1,9 @@
+true_class,pred_class,error_count,error_rate_pct
+dog,cat,94,9.4
+cat,dog,91,9.1
+automobile,truck,31,3.1
+cat,bird,30,3.0
+bird,airplane,29,2.9
+ship,airplane,29,2.9
+cat,deer,28,2.8
+truck,automobile,27,2.7

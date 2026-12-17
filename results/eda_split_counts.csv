@@ -1,0 +1,4 @@
+split,total_images
+train,45000
+val,5000
+test,10000

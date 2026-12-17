@@ -1,0 +1,27 @@
+[
+  {
+    "sample_count": 1000,
+    "widths": [
+      32
+    ],
+    "heights": [
+      32
+    ],
+    "modes": [
+      "RGB"
+    ],
+    "dtype": "uint8",
+    "pixel_min": 0,
+    "pixel_max": 255,
+    "mean_rgb": [
+      0.491,
+      0.4809,
+      0.4422
+    ],
+    "std_rgb": [
+      0.2467,
+      0.2442,
+      0.2619
+    ]
+  }
+]

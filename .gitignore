@@ -235,3 +235,7 @@ docs/
 *.pth
 *.parquet
 *.zip
+
+# Personal exported report PDF and redundant single-model notebook preview plots
+report/*.pdf
+results/learning_curve_*.png
